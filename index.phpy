@@ -1,0 +1,128 @@
+
+$servername = "db_server";
+$username = "root";
+$password = "123456";
+$dbname = "calorie_app";
+
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $food = $_POST['food_name'];
+    $calories = $_POST['calories'];
+    $sql = "INSERT INTO meals (food_name, calories) VALUES ('$food', '$calories')";
+    $conn->query($sql);
+}
+
+$result = $conn->query("SELECT * FROM meals");
+?>
+
+<!DOCTYPE html>
+<html dir="rtl">
+<?php
+$servername = "db_server";
+$username = "root";
+$password = "123456";
+$dbname = "calorie_app";
+
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+$result_text = "";
+$total_calories = 0;
+
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $food = strtolower(trim($_POST['food_name'])); // نحول الاسم لحروف صغيرة ونشيل المسافات
+    $weight = (float)$_POST['weight'];
+    
+    // قاعدة المعرفة (السعرات لكل 100 جرام)
+    $calories_per_100g = 0;
+    $food_display_name = $_POST['food_name'];
+
+    if ($food == "تفاحة" || $food == "apple") {
+        $calories_per_100g = 52;
+        $food_display_name = "تفاحة";
+    } elseif ($food == "موز" || $food == "banana") {
+        $calories_per_100g = 89;
+        $food_display_name = "موز";
+    } elseif ($food == "تمر" || $food == "dates") {
+        $calories_per_100g = 277;
+        $food_display_name = "تمر";
+    } elseif ($food == "رز" || $food == "rice") {
+        $calories_per_100g = 130;
+        $food_display_name = "رز";
+    } elseif ($food == "دجاج" || $food == "chicken") {
+        $calories_per_100g = 165;
+        $food_display_name = "دجاج";
+    } else {
+        $result_text = "عذراً، هذه الأكلة غير موجودة في قاعدة البيانات حالياً.";
+    }
+
+    // إذا لقينا الأكلة، نحسب السعرات
+    if ($calories_per_100g > 0 && $weight > 0) {
+        $total_calories = ($calories_per_100g / 100) * $weight;
+        $result_text = "الوزن: " . $weight . " جرام من " . $food_display_name . " يحتوي على <strong>" . round($total_calories) . "</strong> سعرة حرارية.";
+        
+        // نحفظ العملية في قاعدة البيانات
+        $sql = "INSERT INTO meals (food_name, calories) VALUES ('$food_display_name ($weight g)', " . round($total_calories) . ")";
+        $conn->query($sql);
+    }
+}
+
+// نجيب آخر 5 عمليات من قاعدة البيانات
+$history = $conn->query("SELECT * FROM meals ORDER BY id DESC LIMIT 5");
+?>
+
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <title>حاسبة السعرات الذكية</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; background-color: #f4f4f9; }
+        input { padding: 10px; margin: 5px; border-radius: 5px; border: 1px solid #ccc; }
+        button { padding: 10px 20px; background: #28a745; color: white; border: none; cursor: pointer; border-radius: 5px; font-weight: bold;}
+        button:hover { background: #218838; }
+        .result { margin: 20px auto; padding: 15px; background: #d4edda; color: #155724; border-radius: 5px; width: 50%; font-size: 18px; border: 1px solid #c3e6cb;}
+        table { margin: 20px auto; border-collapse: collapse; width: 60%; background: white; }
+        th, td { border: 1px solid #ddd; padding: 12px; }
+        th { background-color: #007bff; color: white; }
+    </style>
+</head>
+<body>
+    <h2>🍎 حاسبة السعرات الذكية</h2>
+    <p>اكتبي اسم الأكلة (تفاحة، موز، تمر، رز، دجاج) والوزن بالجرام</p>
+    
+    <form method="POST">
+        <input type="text" name="food_name" placeholder="اسم الأكلة" required>
+        <input type="number" step="0.1" name="weight" placeholder="الوزن بالجرام" required>
+        <button type="submit">احسب</button>
+    </form>
+
+    <?php if ($result_text != ""): ?>
+        <div class="result">
+            <?= $result_text ?>
+        </div>
+    <?php endif; ?>
+
+    <h3>آخر العمليات المحسوبة</h3>
+    <table>
+        <tr><th>الأكلة والوزن</th><th>السعرات الحرارية</th></tr>
+        <?php if($history->num_rows > 0): ?>
+            <?php while($row = $history->fetch_assoc()): ?>
+            <tr>
+                <td><?= $row['food_name'] ?></td>
+                <td><?= $row['calories'] ?></td>
+            </tr>
+            <?php endwhile; ?>
+        <?php else: ?>
+            <tr><td colspan="2">لا توجد عمليات سابقة</td></tr>
+        <?php endif; ?>
+    </table>
+</body>
+</html>
